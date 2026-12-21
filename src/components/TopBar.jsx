@@ -26,7 +26,7 @@ function ToolBtn({ label, hint, onClick, disabled, children, active }) {
         aria-label={label}
         onClick={onClick}
         disabled={disabled}
-        className={`btn btn-icon h-7 w-7 p-0 ${active ? "btn-on" : ""}`}
+        className={`btn btn-icon h-8 w-8 p-0 ${active ? "btn-on" : ""}`}
       >
         {children}
       </button>

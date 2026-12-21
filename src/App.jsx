@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PanelLeft, Sliders } from "lucide-react";
 import TopBar from "./components/TopBar";
 import LeftSidebar from "./components/LeftSidebar";
@@ -16,12 +16,17 @@ function MobileBar({ adjustmentsOpen, setAdjustmentsOpen }) {
   const { leftOpen, toggleLeft } = useStampStore();
   return (
     <nav
-      className="z-[60] flex shrink-0 items-center justify-around border-t md:hidden"
-      style={{ height: "var(--bar-h)", background: "var(--bg-panel)", borderColor: "var(--border)" }}
+      className="z-[60] flex shrink-0 items-center justify-around border-t"
+      style={{
+        height: "calc(var(--mbar-h) + env(safe-area-inset-bottom, 0px))",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        background: "var(--bg-panel)",
+        borderColor: "var(--border)",
+      }}
     >
       <button
         type="button"
-        className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
+        className="btn btn-ghost h-full flex-1 flex-col gap-1 border-0 text-[10px]"
         aria-label="Controls"
         title="Controls"
         aria-pressed={leftOpen}
@@ -31,12 +36,12 @@ function MobileBar({ adjustmentsOpen, setAdjustmentsOpen }) {
         }}
         style={leftOpen ? { color: "var(--accent)" } : undefined}
       >
-        <PanelLeft size={16} aria-hidden />
+        <PanelLeft size={18} aria-hidden />
         <span>Controls</span>
       </button>
       <button
         type="button"
-        className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
+        className="btn btn-ghost h-full flex-1 flex-col gap-1 border-0 text-[10px]"
         aria-pressed={adjustmentsOpen}
         onClick={() => {
           if (leftOpen) toggleLeft();
@@ -44,7 +49,7 @@ function MobileBar({ adjustmentsOpen, setAdjustmentsOpen }) {
         }}
         style={adjustmentsOpen ? { color: "var(--accent)" } : undefined}
       >
-        <Sliders size={16} aria-hidden />
+        <Sliders size={18} aria-hidden />
         <span>Adjustments</span>
       </button>
     </nav>
@@ -55,6 +60,7 @@ export default function App() {
   const theme = useStampStore((s) => s.theme);
   const applyTheme = useStampStore((s) => s.applyTheme);
   const mobile = useIsMobile();
+  const wasMobile = useRef(mobile);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
 
   useKeyboard();
@@ -74,12 +80,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!mobile) {
-      setAdjustmentsOpen(false);
-      return;
-    }
     const store = useStampStore.getState();
-    if (store.leftOpen) store.toggleLeft();
+    setAdjustmentsOpen(false);
+    if (mobile) {
+      // Controls and Adjustments live in bottom sheets on phones.
+      if (store.leftOpen) store.toggleLeft();
+    } else if (wasMobile.current && !store.leftOpen) {
+      // Coming back to a wide screen: bring the editor panel back.
+      store.toggleLeft();
+    }
+    wasMobile.current = mobile;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mobile]);
 
@@ -93,8 +103,10 @@ export default function App() {
         <CanvasArea />
         <AdjustmentsSidebar mobile={mobile} open={adjustmentsOpen} onClose={() => setAdjustmentsOpen(false)} />
       </div>
-      <BottomBar />
-      <MobileBar adjustmentsOpen={adjustmentsOpen} setAdjustmentsOpen={setAdjustmentsOpen} />
+      {!mobile && <BottomBar />}
+      {mobile && (
+        <MobileBar adjustmentsOpen={adjustmentsOpen} setAdjustmentsOpen={setAdjustmentsOpen} />
+      )}
 
       <ToastHost />
     </div>

@@ -51,8 +51,9 @@
 
   --ctl-h: 32px;
   --bar-h: 44px;
+  --mbar-h: 52px;
   --drawer-w: clamp(248px, 22vw, 310px);
-  --insp-w: clamp(270px, 24vw, 340px);
+  --insp-w: clamp(270px, 24vw, 280px);
 
   color-scheme: dark;
 }
@@ -88,6 +89,14 @@ body,
 #root {
   height: 100%;
   margin: 0;
+}
+
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
 }
 
 body {
@@ -799,6 +808,65 @@ input[type="number"] {
 .section-head-open {
   border-left-color: var(--border);
   background: var(--bg-raised);
+}
+
+/* ------------------------------------------------------------------ */
+/* mobile helpers                                                      */
+/* ------------------------------------------------------------------ */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bottom sheets on small screens: never taller than the canvas can spare. */
+.mobile-sheet {
+  height: 72vh;
+  height: min(72dvh, 560px);
+}
+
+/* Fabric adds a hidden textarea at the caret position while text is edited.
+   Keep it at the viewport origin so it can never widen the page on phones. */
+body > textarea[style*="z-index: -999"] {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+}
+
+/* Tiny phones: the Download button goes icon-only so the title still fits. */
+@media (max-width: 379px) {
+  .download-label {
+    display: none;
+  }
+}
+
+/* Avoid iOS focus zoom: form fields need 16px text on touch screens. */
+@media (max-width: 767px), (max-height: 499px) {
+  input:not([type="range"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .layer-row {
+    min-height: 38px;
+  }
+  .layer-mini {
+    width: 30px;
+    height: 30px;
+  }
+  .layer-name {
+    font-size: 11px;
+  }
+  /* Phones: canvas action buttons become icon-only to fit one short row. */
+  .canvas-action-label {
+    display: none;
+  }
+  .canvas-action {
+    min-height: 40px;
+    min-width: 40px;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1564,4 +1632,10 @@ html.light .btn-ok { color: var(--ok); }
 .canvas-action:disabled {
   pointer-events: none;
   opacity: 0.42;
+}
+
+.canvas-action-label {
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
 }

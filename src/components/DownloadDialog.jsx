@@ -28,13 +28,15 @@ export default function DownloadDialog() {
       <button
         type="button"
         className="btn btn-accent shrink-0 gap-1.5 px-2"
+        aria-label="Download stamp"
+        title="Download stamp"
         onClick={() => {
           setError("");
           dialog.current.showModal();
         }}
       >
         <Download size={14} aria-hidden />
-        Download
+        <span className="download-label">Download</span>
       </button>
       <dialog
         ref={dialog}

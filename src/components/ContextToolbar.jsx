@@ -33,10 +33,10 @@ function ActionButton({ title, label = title, shortcut, disabled = false, onClic
         aria-label={title}
         onClick={onClick}
         disabled={disabled}
-        className="canvas-action flex min-h-11 min-w-14 flex-col items-center justify-center gap-1 px-1.5 text-[10px] font-medium leading-none"
+        className="canvas-action flex min-h-10 min-w-12 flex-col items-center justify-center gap-0.5 px-1.5 leading-none"
       >
         {children}
-        <span>{label}</span>
+        <span className="canvas-action-label">{label}</span>
       </button>
     </Tooltip>
   );
@@ -72,8 +72,9 @@ export default function ContextToolbar() {
     <div
       role="toolbar"
       aria-label="Canvas actions"
-      className="canvas-actions flex shrink-0 flex-wrap items-center justify-center gap-x-1 border-b px-1 py-1"
+      className="canvas-actions no-scrollbar flex shrink-0 items-center overflow-x-auto overscroll-x-contain border-b px-1 py-1"
     >
+      <div className="mx-auto flex shrink-0 items-center gap-x-1">
       <ActionButton title="Duplicate" disabled={!selected} shortcut="Ctrl+D" onClick={duplicateSelection}>
         <Copy size={16} />
       </ActionButton>
@@ -112,6 +113,7 @@ export default function ContextToolbar() {
       <ActionButton title="Delete Layer" label="Delete" disabled={!selected} shortcut="Del" onClick={deleteSelection}>
         <Trash2 size={16} />
       </ActionButton>
+      </div>
     </div>
   );
 }

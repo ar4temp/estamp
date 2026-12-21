@@ -1,4 +1,4 @@
-import { CircleOff, Maximize2, Minus, Plus, Ruler, Grid3x3, Droplet } from "lucide-react";
+import { CircleOff, Maximize2, Minus, Plus, Droplet } from "lucide-react";
 import useStampStore from "../../store/useStampStore";
 import Tooltip from "../Tooltip";
 
@@ -6,46 +6,18 @@ export default function ZoomControls() {
   const zoom = useStampStore((s) => s.zoom);
   const setZoom = useStampStore((s) => s.setZoom);
   const zoomBy = useStampStore((s) => s.zoomBy);
-  const showRulers = useStampStore((s) => s.showRulers);
-  const toggleRulers = useStampStore((s) => s.toggleRulers);
-  const showGrid = useStampStore((s) => s.showGrid);
-  const toggleGrid = useStampStore((s) => s.toggleGrid);
   const canvasColor = useStampStore((s) => s.canvasColor);
   const setCanvasColor = useStampStore((s) => s.setCanvasColor);
 
   return (
     <div
-      className="zoom-controls flex h-10 shrink-0 items-center justify-center gap-1 border-t px-2"
+      className="zoom-controls no-scrollbar flex h-10 shrink-0 items-center overflow-x-auto overscroll-x-contain border-t px-2"
       style={{
         background: "var(--bg-panel)",
         borderColor: "var(--border)",
       }}
     >
-      <Tooltip label="Rulers" side="top">
-        <button
-          type="button"
-          className="btn btn-icon h-7 w-7 p-0"
-          aria-pressed={showRulers}
-          aria-label="Toggle rulers"
-          onClick={toggleRulers}
-          style={showRulers ? { color: "var(--accent)" } : undefined}
-        >
-          <Ruler size={14} />
-        </button>
-      </Tooltip>
-      <Tooltip label="Grid" side="top">
-        <button
-          type="button"
-          className="btn btn-icon h-7 w-7 p-0"
-          aria-pressed={showGrid}
-          aria-label="Toggle grid"
-          onClick={toggleGrid}
-          style={showGrid ? { color: "var(--accent)" } : undefined}
-        >
-          <Grid3x3 size={14} />
-        </button>
-      </Tooltip>
-      <span className="mx-0.5 h-4 w-px" style={{ background: "var(--border)" }} />
+      <div className="mx-auto flex shrink-0 items-center gap-1">
       <Tooltip label="Zoom out" side="top">
         <button
           type="button"
@@ -99,6 +71,7 @@ export default function ZoomControls() {
           style={!canvasColor ? { color: "var(--accent)" } : undefined}
         ><CircleOff size={14} aria-hidden /></button>
       </Tooltip>
+      </div>
     </div>
   );
 }

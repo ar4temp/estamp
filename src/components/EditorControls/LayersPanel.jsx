@@ -93,7 +93,7 @@ export default function LayersPanel() {
           e.stopPropagation();
           onClick();
         }}
-        className={`grid h-6 w-6 shrink-0 place-items-center ${danger ? "danger-hover" : ""}`}
+        className={`layer-mini grid h-6 w-6 shrink-0 place-items-center ${danger ? "danger-hover" : ""}`}
         style={{ color: on ? "var(--accent)" : "var(--text-dim)" }}
       >
         {children}
@@ -102,7 +102,7 @@ export default function LayersPanel() {
   );
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="@container flex flex-col gap-1">
       {objects
         .slice()
         .reverse()
@@ -117,7 +117,7 @@ export default function LayersPanel() {
               role="button"
               tabIndex={0}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), select(obj))}
-              className="flex cursor-pointer items-center gap-1.5 border px-1.5 py-1"
+              className="layer-row flex cursor-pointer items-center gap-1.5 border px-1.5 py-1"
               aria-pressed={isActive}
               aria-label={obj.name || kind}
               title={obj.name || kind}
@@ -137,7 +137,7 @@ export default function LayersPanel() {
                 {obj.name || kind}
               </span>
               <span
-                className="h-2.5 w-2.5 shrink-0 border"
+                className="h-2.5 w-2.5 shrink-0 border @max-[280px]:hidden"
                 style={{
                   background: objectInkHex(obj) || "transparent",
                   borderColor: "var(--border-soft)",

@@ -15,7 +15,7 @@ export default function AdjustmentsSidebar({ mobile, open, onClose }) {
     <>
       <fieldset className="mb-3">
         <legend className="section-heading">Canvas</legend>
-        <Slider label="Canvas zoom" icon={Search} value={Math.round(zoom * 100)} min={50}
+        <Slider label="Canvas zoom" icon={Search} value={Math.round(zoom * 100)} min={25}
           max={400} step={5} onChange={(value) => setZoom(value / 100)} suffix="%" resetValue={100} />
       </fieldset>
       <InspectorSliders key={`${selected?.id ?? ""}:${kind ?? ""}`} obj={selected} kind={kind} />
@@ -33,7 +33,7 @@ export default function AdjustmentsSidebar({ mobile, open, onClose }) {
   return (
     <aside
       aria-label="Adjustments"
-      className="inspector-panel flex h-full w-[min(24vw,280px)] shrink-0 flex-col border"
+      className="inspector-panel flex h-full w-[var(--insp-w)] shrink-0 flex-col border"
       style={{ background: "var(--bg-panel)", borderColor: "var(--border)" }}
     >
       <div className="panel-header flex h-10 shrink-0 items-center border-b px-3"

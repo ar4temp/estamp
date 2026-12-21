@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export function useIsMobile(breakpoint = 768) {
+  // Narrow phones use the mobile layout, and so do phones turned sideways
+  // (wide but very short viewports).
+  const query = `(max-width:${breakpoint - 1}px), (max-height:499px)`;
   const [mobile, setMobile] = useState(
-    typeof window !== "undefined" ? window.innerWidth < breakpoint : false
+    typeof window !== "undefined" ? window.matchMedia(query).matches : false
   );
   useEffect(() => {
-    const mq = window.matchMedia(`(max-width:${breakpoint - 1}px)`);
+    const mq = window.matchMedia(query);
     const onChange = (e) => setMobile(e.matches);
     setMobile(mq.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, [breakpoint]);
+  }, [query]);
   return mobile;
 }
 
@@ -84,11 +87,16 @@ export default function DraggablePanel({
         <aside
           aria-label={title}
           aria-hidden={!open}
-          className={`fixed inset-x-0 bottom-0 z-[50] flex h-[70vh] flex-col border-t shadow-2xl ${className}`}
+          className={`mobile-sheet fixed inset-x-0 z-[50] flex flex-col rounded-t-xl border-t shadow-2xl ${className}`}
           style={{
             background: background || "var(--bg-panel)",
             borderColor: "var(--border)",
-            transform: open ? "translateY(0)" : "translateY(103%)",
+            // Sit above the mobile bar (and its safe area) so the sheet's last
+            // controls stay visible.
+            bottom: "calc(var(--mbar-h) + env(safe-area-inset-bottom, 0px))",
+            transform: open
+              ? "translateY(0)"
+              : "translateY(calc(100% + var(--mbar-h) + env(safe-area-inset-bottom, 0px)))",
             transition: "transform 0.2s ease",
             pointerEvents: open ? "auto" : "none",
             visibility: open ? "visible" : "hidden",

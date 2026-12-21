@@ -121,8 +121,8 @@ export function renameDesign(id, name) {
   return designs;
 }
 
-export const writeAutosave = (json) =>
-  write(AUTOSAVE_KEY, { json, at: Date.now() });
+export const writeAutosave = (json, name = "") =>
+  write(AUTOSAVE_KEY, { json, name, at: Date.now() });
 export const readAutosave = () => read(AUTOSAVE_KEY, null);
 
 export const getTheme = () => {

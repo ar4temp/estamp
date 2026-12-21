@@ -43,12 +43,10 @@ export const useStampStore = create((set, get) => ({
 
   /* ---------------- viewport -------------- */
   zoom: 1,
-  showRulers: false,
-  showGrid: false,
   setZoom: (z) => {
     const requested = Number(z);
     if (!Number.isFinite(requested)) return;
-    const zoom = Math.min(4, Math.max(0.5, requested));
+    const zoom = Math.min(4, Math.max(0.25, requested));
     const c = get().canvas;
     if (c) {
       c.setDimensions({ width: CANVAS_SIZE * zoom, height: CANVAS_SIZE * zoom });
@@ -58,8 +56,6 @@ export const useStampStore = create((set, get) => ({
     set({ zoom });
   },
   zoomBy: (delta) => get().setZoom(get().zoom + delta),
-  toggleRulers: () => set((s) => ({ showRulers: !s.showRulers })),
-  toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
   showGuides: storage.getPrefs().showGuides ?? false,
   toggleGuides: () => {
     const showGuides = !get().showGuides;
@@ -70,9 +66,6 @@ export const useStampStore = create((set, get) => ({
   /* ---------------- canvas appearance ----------------- */
   selectionColor: storage.getPrefs().selectionColor ?? "#f59e0b",
   selectionBorderWidth: storage.getPrefs().selectionBorderWidth ?? 1,
-
-  gridSize: storage.getPrefs().gridSize ?? 20,
-  gridOpacity: storage.getPrefs().gridOpacity ?? 0.35,
 
   tooltipPos: storage.getPrefs().tooltipPos ?? "top-right",
 
@@ -228,8 +221,11 @@ export const useStampStore = create((set, get) => ({
     const state = history.undo();
     if (!c || !state) return;
     history.lock();
-    await deserialize(c, state);
-    history.unlock();
+    try {
+      await deserialize(c, state);
+    } finally {
+      history.unlock();
+    }
     set({
       canUndo: history.canUndo(),
       canRedo: history.canRedo(),
@@ -286,7 +282,7 @@ export const useStampStore = create((set, get) => ({
     }
     get().resetHistory();
     get().touchLayers();
-    set({ selected: null });
+    set({ selected: null, ...(buf.name ? { designName: buf.name } : {}) });
     get().toast("Previous session restored", "success");
     return true;
   },

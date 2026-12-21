@@ -139,7 +139,7 @@ src/
     LeftSidebar/        Templates rail (templates + presets)
     RightPanel/         Layers + collapsible Tools tray (one text box, shapes,
                         ornaments, arrange), selection properties, one slider stack
-    CanvasArea/         Fabric canvas, zoom controls; mm/cm rulers (off by default)
+    CanvasArea/         Fabric canvas, zoom controls
   **/__tests__/      Vitest unit tests for the pure logic modules
   store/useStampStore.js  Zustand state (nodes, viewport, history, toasts)
   templates/            22 stamp blueprints (classic round, seal, PAID…)
