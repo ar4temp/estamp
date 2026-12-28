@@ -27,12 +27,13 @@ function luminance(hex) {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-export const DEFAULT_ACCENT = "#c4a574";
+export const DEFAULT_ACCENT = "#a78bfa";
+export const DEFAULT_ACCENT_LIGHT = "#8044f0";
 
 export const CORNER_PRESETS = {
-  square: { radius: "2px", radiusLg: "2px" },
-  soft: { radius: "8px", radiusLg: "12px" },
-  round: { radius: "14px", radiusLg: "20px" },
+  square: { radius: "0px", radiusLg: "0px" },
+  soft: { radius: "0px", radiusLg: "0px" },
+  round: { radius: "0px", radiusLg: "0px" },
 };
 
 export function applyCorners(style = "soft") {
@@ -60,11 +61,11 @@ export function applyThemeClass(theme) {
 }
 
 export function applyAccent(hex) {
-  const color = HEX.test(hex || "") ? hex : DEFAULT_ACCENT;
   const root = document.documentElement;
   const light = root.classList.contains("light");
-  const on = luminance(color) > 0.48 ? "#1a1612" : "#faf6ef";
-  const dim = mix(color, light ? "#f7f3eb" : "#1c1a17", 0.82);
+  const color = HEX.test(hex || "") ? hex : light ? DEFAULT_ACCENT_LIGHT : DEFAULT_ACCENT;
+  const on = luminance(color) > 0.48 ? "#0b1119" : "#f8fbff";
+  const dim = mix(color, light ? "#f8fafc" : "#151a22", 0.82);
   const soft = mix(color, "#ffffff", light ? 0.08 : 0.22);
   root.style.setProperty("--accent", color);
   root.style.setProperty("--accent-soft", soft);

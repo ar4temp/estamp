@@ -86,7 +86,7 @@ export function initCanvas(el, prefs = {}) {
     selectionLineWidth: prefs.selectionBorderWidth ?? 1,
   });
   canvas.setDimensions({ width: CANVAS_SIZE, height: CANVAS_SIZE });
-  enableMouseRotate(canvas, prefs.selectionColor || "#c4a574");
+  enableMouseRotate(canvas, prefs.selectionColor || "#a78bfa");
   wireShiftSnap(canvas);
 
   const guides = { v: false, h: false };
@@ -171,8 +171,8 @@ export function hexToRgba(hex, alpha = 0.16) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-export function styleSelection(canvas, accent = "#c4a574", lineWidth) {
-  canvas.selectionColor = hexToRgba(accent, 0.16) || "rgba(196,165,116,0.16)";
+export function styleSelection(canvas, accent = "#a78bfa", lineWidth) {
+  canvas.selectionColor = hexToRgba(accent, 0.16) || "rgba(91,156,245,0.16)";
   canvas.selectionBorderColor = accent;
   // Only override the width when one is passed — re-styling the selection
   // (e.g. after an accent change) must not clobber the saved width.
@@ -519,6 +519,26 @@ export function applyTemplate(canvas, template) {
   return canvas;
 }
 
+/** White-paper thumbnail of the current canvas, for saved templates. */
+export function renderCanvasThumb(canvas, size = 150, bg = "#ffffff") {
+  const viewport = canvas.viewportTransform;
+  const background = canvas.backgroundColor;
+  const width = canvas.width;
+  const height = canvas.height;
+  try {
+    canvas.backgroundColor = bg;
+    canvas.setDimensions({ width: size, height: size });
+    canvas.setViewportTransform([size / CANVAS_SIZE, 0, 0, size / CANVAS_SIZE, 0, 0]);
+    const el = canvas.toCanvasElement(1, { width: size, height: size });
+    return el.toDataURL("image/png");
+  } finally {
+    canvas.backgroundColor = background;
+    canvas.setDimensions({ width, height });
+    canvas.setViewportTransform(viewport);
+    canvas.requestRenderAll();
+  }
+}
+
 /** Off-screen preview data URL for the template gallery. */
 export async function renderTemplateThumb(template, size = 150, ink = "#111") {
   const { StaticCanvas } = await import("fabric");
@@ -527,7 +547,7 @@ export async function renderTemplateThumb(template, size = 150, ink = "#111") {
   const sc = new StaticCanvas(undefined, {
     width: size,
     height: size,
-    backgroundColor: undefined,
+    backgroundColor: "#ffffff",
   });
   specs.forEach((s) => sc.add(createSpecObject(s)));
   refreshArcText(sc);

@@ -13,9 +13,8 @@ import {
 } from "../../utils/actions";
 import { selectionKind, toggleTextCurve } from "../../utils/canvas";
 import ZoomControls from "./ZoomControls";
-import ContextToolbar from "../ContextToolbar";
 
-export default function CanvasArea() {
+export default function CanvasArea({ footer }) {
   const elRef = useRef(null);
   const scrollRef = useRef(null);
   const [dropping, setDropping] = useState(false);
@@ -258,7 +257,6 @@ export default function CanvasArea() {
       className="relative flex min-w-0 flex-1 flex-col overflow-hidden border"
       style={{ borderColor: "var(--border)" }}
     >
-      <ContextToolbar />
       <div
         ref={scrollRef}
         onContextMenu={onContextMenu}
@@ -292,7 +290,7 @@ export default function CanvasArea() {
         {/* m-auto centres the artboard when it fits and falls back to start
             alignment when it is larger, so the left/top edges stay reachable
             by scrolling on narrow screens. */}
-        <div className="flex min-h-full min-w-full p-3 sm:p-8">
+        <div className="flex min-h-full min-w-full p-2 sm:p-5">
           <div className="relative m-auto">
             <div
               className={`relative shadow-2xl ${
@@ -336,7 +334,7 @@ export default function CanvasArea() {
         </div>
       )}
 
-      <ZoomControls />
+      {footer ?? <ZoomControls />}
 
       {menu && (
         <>

@@ -8,6 +8,7 @@ import {
   applyTemplate,
   templateFonts,
   clipObjectToRing,
+  deserialize,
   findPrimaryTextLayer,
   nextId,
 } from "./canvas";
@@ -267,6 +268,8 @@ export async function loadTemplate(idOrTemplate, { silent = false } = {}) {
   } finally {
     history.unlock();
   }
+  // The chosen surface colour works for every template too.
+  canvas.backgroundColor = S().canvasColor || undefined;
 
   // Figma/Canva behaviour: a template opens with its main text ready to edit.
   const primary = findPrimaryTextLayer(canvas);
@@ -278,6 +281,29 @@ export async function loadTemplate(idOrTemplate, { silent = false } = {}) {
   S().syncSelection();
   S().setDesignName(tpl.name);
   if (!silent) S().toast(`Template "${tpl.name}" applied`, "success");
+}
+
+/** Opens a saved design from the My templates section. */
+export async function loadSavedDesign(design, { silent = false } = {}) {
+  const canvas = C();
+  if (!canvas || !design?.json) return;
+  await waitForFonts();
+  history.lock();
+  try {
+    await deserialize(canvas, design.json);
+  } finally {
+    history.unlock();
+  }
+  canvas.backgroundColor = S().canvasColor || undefined;
+  const primary = findPrimaryTextLayer(canvas);
+  if (primary) {
+    canvas.setActiveObject(primary);
+    canvas.requestRenderAll();
+  }
+  S().commit();
+  S().syncSelection();
+  S().setDesignName(design.name || "Untitled stamp");
+  if (!silent) S().toast(`Template "${design.name || "Untitled stamp"}" applied`, "success");
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { DockBar, DockGrip, startFloatDrag } from "./Dock";
 
 export function useIsMobile(breakpoint = 768) {
   // Narrow phones use the mobile layout, and so do phones turned sideways
@@ -19,7 +20,8 @@ export function useIsMobile(breakpoint = 768) {
 }
 
 /**
- * Anchored side panel with a named header and a clear collapse control.
+ * Anchored side panel with a named header, dock controls and a collapse control.
+ * Drag the header to float the panel; the dock buttons move it to any edge.
  */
 export default function DraggablePanel({
   title,
@@ -31,6 +33,9 @@ export default function DraggablePanel({
   pad = true,
   background,
   className = "",
+  dockId,
+  stacked = false,
+  canCollapse = true,
 }) {
   const mobile = useIsMobile();
   const hoverTimer = useRef(null);
@@ -39,41 +44,57 @@ export default function DraggablePanel({
 
   useEffect(() => {
     if (!mobile || !open) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && onClose?.();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mobile, open, onClose]);
 
-  const collapseBtn = (
+  const collapseBtn = onClose ? (
     <button
       type="button"
       onClick={onClose}
-      className="btn btn-ghost btn-icon"
+      className="btn btn-ghost btn-icon h-6 w-6 min-h-0 min-w-0"
       title="Collapse panel"
       aria-label={`Collapse ${title} panel`}
     >
       {mobile ? (
-        <X size={15} />
+        <X size={14} />
       ) : side === "right" ? (
-        <ChevronRight size={15} />
+        <ChevronRight size={14} />
       ) : (
-        <ChevronLeft size={15} />
+        <ChevronLeft size={14} />
       )}
     </button>
-  );
+  ) : null;
+
+  const showCollapse = mobile ? !!onClose : canCollapse && !!onClose;
 
   const header = (
     <div
-      className="panel-header flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3"
-      style={{ borderColor: "var(--border)", background: "var(--bg-raised)" }}
+      className="panel-header flex h-8 shrink-0 items-center justify-between gap-1 border-b pl-1.5 pr-1"
+      style={{
+        borderColor: "var(--border)",
+        background: "var(--bg-raised)",
+        cursor: dockId && !mobile ? "grab" : undefined,
+      }}
+      onPointerDown={
+        dockId && !mobile
+          ? (e) => {
+              if (e.target.closest("button")) return;
+              startFloatDrag(e, dockId);
+            }
+          : undefined
+      }
     >
+      {dockId && !mobile && <DockGrip id={dockId} />}
       <h2 className="panel-heading min-w-0 flex-1 truncate">{title}</h2>
-      {collapseBtn}
+      {dockId && !mobile && <DockBar id={dockId} />}
+      {showCollapse && collapseBtn}
     </div>
   );
 
   const body = pad ? (
-    <div className="scroll-thin flex-1 overflow-y-auto p-3.5">{children}</div>
+    <div className="scroll-thin flex-1 overflow-y-auto p-2">{children}</div>
   ) : (
     <div className="flex min-h-0 flex-1 flex-col">{children}</div>
   );
@@ -87,7 +108,7 @@ export default function DraggablePanel({
         <aside
           aria-label={title}
           aria-hidden={!open}
-          className={`mobile-sheet fixed inset-x-0 z-[50] flex flex-col rounded-t-xl border-t shadow-2xl ${className}`}
+          className={`mobile-sheet fixed inset-x-0 z-[50] flex flex-col border-t shadow-2xl ${className}`}
           style={{
             background: background || "var(--bg-panel)",
             borderColor: "var(--border)",
@@ -133,8 +154,19 @@ export default function DraggablePanel({
   return (
     <aside
       aria-label={title}
-      className={`flex h-full shrink-0 flex-col overflow-hidden border ${className}`}
-      style={{ width: typeof width === "number" ? `min(${width}px, 36vw)` : width, background: background || "var(--bg-panel)", borderColor: "var(--border)" }}
+      className={`flex min-h-0 flex-col overflow-hidden border ${className}`}
+      style={{
+        width: stacked
+          ? "100%"
+          : typeof width === "number"
+          ? `min(${width}px, 36vw)`
+          : width,
+        flex: stacked ? "1 1 0" : undefined,
+        height: stacked ? "auto" : "100%",
+        background: background || "var(--bg-panel)",
+        borderColor: "var(--border)",
+        borderTopWidth: stacked ? 1 : undefined,
+      }}
     >
       {header}
       {body}

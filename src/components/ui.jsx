@@ -12,6 +12,7 @@ import {
   RotateCw,
   Ruler,
   Scaling,
+  Search,
   Type,
 } from "lucide-react";
 import Tooltip from "./Tooltip";
@@ -172,7 +173,7 @@ function CompactNumber({ value, min, max, step, onChange, suffix, label }) {
           disabled={Number(value) >= max}
           onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); bump(1, e); }}
-        ><ChevronUp size={9} aria-hidden /></button>
+        ><ChevronUp size={10} strokeWidth={2.4} aria-hidden /></button>
         <button
           type="button"
           aria-label={`Decrease ${label}`}
@@ -180,24 +181,25 @@ function CompactNumber({ value, min, max, step, onChange, suffix, label }) {
           disabled={Number(value) <= min}
           onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); bump(-1, e); }}
-        ><ChevronDown size={9} aria-hidden /></button>
+        ><ChevronDown size={10} strokeWidth={2.4} aria-hidden /></button>
       </span>
     </>
   );
 }
 
 const SLIDER_ICONS = {
-  "Font size": Type,
-  "Text height": MoveVertical,
-  "Letter spacing": ChevronsLeftRight,
-  "Line spacing": AlignVerticalSpaceAround,
+  Font: Type,
+  Height: MoveVertical,
+  Spacing: ChevronsLeftRight,
+  "Line gap": AlignVerticalSpaceAround,
   Radius: Circle,
   Spread: ChevronsLeftRight,
   Scale: Scaling,
   Angle: RotateCw,
   Opacity: Droplet,
-  "Stroke width": Ruler,
-  "Corner radius": Frame,
+  Stroke: Ruler,
+  Size: Scaling,
+  Zoom: Search,
 };
 
 export function Slider({
@@ -313,6 +315,7 @@ export function Slider({
         <input
           id={inputId}
           type="range"
+          className={dragging ? "is-dragging" : undefined}
           min={min}
           max={max}
           step={step}
