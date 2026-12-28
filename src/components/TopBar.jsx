@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Moon,
-  Redo2,
-  Stamp,
-  Sun,
-  Undo2,
-} from "lucide-react";
+import { Moon, Redo2, Stamp, Sun, Undo2 } from "lucide-react";
 import useStampStore from "../store/useStampStore";
 import { APP_NAME } from "../config";
 import { resolveTheme } from "../utils/theme";
 import Tooltip from "./Tooltip";
-import DownloadDialog from "./DownloadDialog";
+import ContextToolbar from "./ContextToolbar";
+import QuickTools from "./QuickTools";
+import ZoomControls from "./CanvasArea/ZoomControls";
 
 function ToolBtn({ label, hint, onClick, disabled, children, active }) {
   return (
@@ -44,6 +40,7 @@ export default function TopBar() {
     redo,
     canUndo,
     canRedo,
+    docks,
   } = useStampStore();
 
   const [editing, setEditing] = useState(false);
@@ -63,14 +60,14 @@ export default function TopBar() {
 
   return (
     <header
-      className="sticky top-0 z-40 flex w-full shrink-0 items-center justify-between gap-2 px-2"
+      className="stamp-header sticky top-0 z-40 flex w-full shrink-0 items-center justify-between gap-2 px-2"
       style={{
         height: "var(--bar-h)",
         background: "var(--bg-panel)",
         borderBottom: "1px solid var(--border)",
       }}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 shrink-0 items-center gap-2">
         <div
           className="grid h-7 w-7 shrink-0 place-items-center"
           style={{ background: "var(--accent)", borderRadius: "var(--radius)" }}
@@ -83,7 +80,7 @@ export default function TopBar() {
 
         <div className="mx-0.5 hidden h-4 w-px sm:block" style={{ background: "var(--border)" }} />
 
-        <div className="flex min-w-0 max-w-[240px] items-center gap-1.5">
+        <div className="flex min-w-0 max-w-[200px] items-center gap-1.5">
           {editing ? (
             <input
               ref={titleRef}
@@ -103,7 +100,7 @@ export default function TopBar() {
           ) : (
             <button
               type="button"
-              className="min-w-0 truncate rounded border px-2 py-0.5 text-left text-[12px] font-medium"
+              className="min-w-0 truncate border px-2 py-0.5 text-left text-[12px] font-medium"
               style={{
                 color: "var(--text)",
                 borderColor: "var(--border-soft)",
@@ -123,23 +120,30 @@ export default function TopBar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5" role="toolbar" aria-label="Studio actions">
-        <ToolBtn label="Undo" hint="Ctrl+Z" onClick={undo} disabled={!canUndo}>
-          <Undo2 size={14} />
-        </ToolBtn>
-        <ToolBtn label="Redo" hint="Ctrl+Shift+Z" onClick={redo} disabled={!canRedo}>
-          <Redo2 size={14} />
-        </ToolBtn>
+      <div className="bar-center no-scrollbar flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto">
+        {docks.tools === "top" && <ContextToolbar />}
+        {docks.quick === "top" && <QuickTools row />}
+        {docks.zoom === "top" && <ZoomControls />}
+        {docks.tools === "top" && (
+          <span className="mx-0.5 h-4 w-px shrink-0" style={{ background: "var(--border)" }} />
+        )}
+        <div className="flex shrink-0 items-center gap-0.5" role="toolbar" aria-label="History">
+          <ToolBtn label="Undo" hint="Ctrl+Z" onClick={undo} disabled={!canUndo}>
+            <Undo2 size={14} />
+          </ToolBtn>
+          <ToolBtn label="Redo" hint="Ctrl+Shift+Z" onClick={redo} disabled={!canRedo}>
+            <Redo2 size={14} />
+          </ToolBtn>
+        </div>
+      </div>
 
-        <span className="mx-0.5 h-4 w-px" style={{ background: "var(--border)" }} />
-
+      <div className="flex shrink-0 items-center gap-0.5">
         <ToolBtn
           label={resolveTheme(theme) === "dark" ? "Paper desk" : "Ink desk"}
           onClick={toggleTheme}
         >
           {resolveTheme(theme) === "dark" ? <Sun size={14} /> : <Moon size={14} />}
         </ToolBtn>
-        <DownloadDialog />
       </div>
     </header>
   );

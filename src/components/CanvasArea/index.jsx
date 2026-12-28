@@ -13,20 +13,13 @@ import {
 } from "../../utils/actions";
 import { selectionKind, toggleTextCurve } from "../../utils/canvas";
 import ZoomControls from "./ZoomControls";
-import Rulers from "./Rulers";
-import ContextToolbar from "../ContextToolbar";
 
-export default function CanvasArea() {
+export default function CanvasArea({ footer }) {
   const elRef = useRef(null);
   const scrollRef = useRef(null);
   const [dropping, setDropping] = useState(false);
   const [panning, setPanning] = useState(false);
   const store = useStampStore();
-  const zoom = store.zoom;
-  const showRulers = store.showRulers;
-  const showGrid = store.showGrid;
-  const gridSize = store.gridSize;
-  const gridOpacity = store.gridOpacity;
   const workspaceColor = store.workspaceColor;
   const canvasColor = store.canvasColor;
   const showGuides = store.showGuides;
@@ -88,6 +81,83 @@ export default function CanvasArea() {
       node.removeEventListener("mousedown", mdown, true);
       window.removeEventListener("mousemove", mmove);
       window.removeEventListener("mouseup", mup);
+    };
+  }, []);
+
+  /* Fit the artboard to the workspace when it is too small for 100%.
+     Runs on first paint and on resize; a manual zoom is left alone. */
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    let lastFit = null;
+
+    const applyFit = () => {
+      const store = useStampStore.getState();
+      if (!store.canvas) return;
+      const inner = node.firstElementChild;
+      if (!inner) return;
+      const cs = getComputedStyle(inner);
+      const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+      const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const availW = node.clientWidth - padX;
+      const availH = node.clientHeight - padY;
+      if (availW <= 0 || availH <= 0) return;
+      const current = store.zoom;
+      // Only refit when the user is at 100% or at the previous auto-fit zoom.
+      if (current !== 1 && current !== lastFit) return;
+      const fit = Math.min(1, availW / CANVAS_SIZE, availH / CANVAS_SIZE);
+      const next = Math.max(0.25, Math.floor(fit * 100) / 100);
+      if (next !== current) store.setZoom(next);
+      lastFit = next;
+    };
+
+    applyFit();
+    const ro = new ResizeObserver(applyFit);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
+
+  /* Touch: pinch with two fingers zooms the workspace, one finger scrolls
+     (Fabric keeps touch scrolling on for the empty canvas area). */
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    let pinch = null;
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+    const onStart = (e) => {
+      if (e.touches.length !== 2) return;
+      pinch = { d: dist(e.touches), zoom: useStampStore.getState().zoom };
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onMove = (e) => {
+      if (!pinch) return;
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const d = dist(e.touches);
+      if (!d || !pinch.d) return;
+      useStampStore.getState().setZoom(pinch.zoom * (d / pinch.d));
+    };
+    const onEnd = (e) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    const noGesture = (e) => e.preventDefault();
+
+    node.addEventListener("touchstart", onStart, { capture: true, passive: false });
+    node.addEventListener("touchmove", onMove, { capture: true, passive: false });
+    node.addEventListener("touchend", onEnd, { capture: true });
+    node.addEventListener("touchcancel", onEnd, { capture: true });
+    node.addEventListener("gesturestart", noGesture);
+    node.addEventListener("gesturechange", noGesture);
+    return () => {
+      node.removeEventListener("touchstart", onStart, { capture: true });
+      node.removeEventListener("touchmove", onMove, { capture: true });
+      node.removeEventListener("touchend", onEnd, { capture: true });
+      node.removeEventListener("touchcancel", onEnd, { capture: true });
+      node.removeEventListener("gesturestart", noGesture);
+      node.removeEventListener("gesturechange", noGesture);
     };
   }, []);
 
@@ -187,7 +257,6 @@ export default function CanvasArea() {
       className="relative flex min-w-0 flex-1 flex-col overflow-hidden border"
       style={{ borderColor: "var(--border)" }}
     >
-      <ContextToolbar />
       <div
         ref={scrollRef}
         onContextMenu={onContextMenu}
@@ -218,9 +287,11 @@ export default function CanvasArea() {
               : "var(--bg-primary)",
         }}
       >
-        <div className="flex min-h-full min-w-full items-center justify-center p-5 sm:p-8">
-          <div className="relative">
-            {showRulers && <Rulers zoom={zoom} />}
+        {/* m-auto centres the artboard when it fits and falls back to start
+            alignment when it is larger, so the left/top edges stay reachable
+            by scrolling on narrow screens. */}
+        <div className="flex min-h-full min-w-full p-2 sm:p-5">
+          <div className="relative m-auto">
             <div
               className={`relative shadow-2xl ${
                 !canvasColor ? "canvas-checkerboard" : ""
@@ -231,15 +302,6 @@ export default function CanvasArea() {
               }}
             >
               <canvas ref={elRef} width={CANVAS_SIZE} height={CANVAS_SIZE} aria-label="Stamp canvas" />
-              {showGrid && (
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    backgroundImage: `linear-gradient(to right, rgba(148,155,173,${gridOpacity}) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,155,173,${gridOpacity}) 1px, transparent 1px)`,
-                    backgroundSize: `${gridSize * zoom}px ${gridSize * zoom}px`,
-                  }}
-                />
-              )}
               {showGuides && (
                 <div className="pointer-events-none absolute inset-0">
                   <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: "var(--accent)", opacity: 0.45 }} />
@@ -272,7 +334,7 @@ export default function CanvasArea() {
         </div>
       )}
 
-      <ZoomControls />
+      {footer ?? <ZoomControls />}
 
       {menu && (
         <>

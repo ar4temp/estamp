@@ -1,10 +1,46 @@
-import { useEffect, useMemo, useState } from "react";
-import { Image as ImageIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, Folder, FolderOpen, Image as ImageIcon, Trash2 } from "lucide-react";
 import { TEMPLATES } from "../../templates";
-import { renderTemplateThumb } from "../../utils/canvas";
-import { loadTemplate } from "../../utils/actions";
+import { renderCanvasThumb, renderTemplateThumb, serialize } from "../../utils/canvas";
+import { loadSavedDesign, loadTemplate } from "../../utils/actions";
+import { deleteDesign, getDesigns, saveDesign } from "../../utils/storage";
+import useStampStore from "../../store/useStampStore";
 
 const cache = new Map();
+
+// Built-in templates grouped in folders by their category.
+const FOLDERS = [];
+for (const tpl of TEMPLATES) {
+  let folder = FOLDERS.find((f) => f.cat === tpl.cat);
+  if (!folder) {
+    folder = { cat: tpl.cat, items: [] };
+    FOLDERS.push(folder);
+  }
+  folder.items.push(tpl);
+}
+
+/** Collapsible template folder: click the label to show or hide its cards. */
+function TemplateFolder({ label, open, onToggle, children }) {
+  return (
+    <section className="template-folder" aria-label={label}>
+      <button
+        type="button"
+        className={`fold-head ${open ? "is-open" : ""}`}
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="section-heading">
+          {open ? <FolderOpen size={12} aria-hidden /> : <Folder size={12} aria-hidden />}
+          {label}
+        </span>
+        <span className="fold-meta">
+          {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+        </span>
+      </button>
+      {open && <div className="fold-body">{children}</div>}
+    </section>
+  );
+}
 
 export function useTemplateThumbs(list = TEMPLATES) {
   const [thumbs, setThumbs] = useState(() => Object.fromEntries(cache));
@@ -43,8 +79,29 @@ export function useTemplateThumbs(list = TEMPLATES) {
   return thumbs;
 }
 
-/** A labeled template card that remains legible at narrow drawer widths. */
-export function TemplateCard({ tpl, thumb, onClick }) {
+/** A compact template card with a white paper preview. */
+export function saveCurrentTemplate() {
+  const store = useStampStore.getState();
+  const canvas = store.canvas;
+  if (!canvas) return;
+  const json = serialize(canvas);
+  if (!(json.objects || []).length) {
+    store.toast("The canvas is empty — nothing to save", "info");
+    return;
+  }
+  const name = (store.designName || "Untitled stamp").trim() || "Untitled stamp";
+  const thumb = renderCanvasThumb(canvas, 150, canvas.backgroundColor || "#ffffff");
+  const { persisted } = saveDesign({ name, json, thumb });
+  store.touchDesigns();
+  store.toast(
+    persisted
+      ? `Saved "${name}" as a template`
+      : "Saved for this session only — browser storage is full or blocked",
+    persisted ? "success" : "info"
+  );
+}
+
+export function TemplateCard({ tpl, thumb, onClick, onDelete }) {
   return (
     <div
       className="template-card group relative overflow-hidden border"
@@ -58,8 +115,7 @@ export function TemplateCard({ tpl, thumb, onClick }) {
         className="block w-full"
       >
         <span
-          className="checkerboard grid aspect-square w-full place-items-center p-2"
-          style={{ backgroundSize: "10px 10px" }}
+          className="template-paper grid aspect-square w-full place-items-center p-2"
         >
           {thumb ? (
             <img
@@ -76,7 +132,6 @@ export function TemplateCard({ tpl, thumb, onClick }) {
           )}
         </span>
         <span className="template-card-label" title={tpl.name}>{tpl.name}</span>
-        <span className="template-card-category">{tpl.cat}</span>
       </button>
 
       {tpl.logo && (
@@ -93,50 +148,76 @@ export function TemplateCard({ tpl, thumb, onClick }) {
           <ImageIcon size={11} />
         </span>
       )}
+
+      {onDelete && (
+        <button
+          type="button"
+          className="template-delete"
+          aria-label={`Delete ${tpl.name}`}
+          title="Delete template"
+          onClick={onDelete}
+        >
+          <Trash2 size={11} />
+        </button>
+      )}
     </div>
   );
 }
 
 export default function TemplateGallery() {
   const thumbs = useTemplateThumbs();
-  const [category, setCategory] = useState("All");
-  const categories = useMemo(
-    () => ["All", ...new Set(TEMPLATES.map((tpl) => tpl.cat).filter(Boolean))],
-    []
-  );
-  const visibleTemplates = category === "All"
-    ? TEMPLATES
-    : TEMPLATES.filter((tpl) => tpl.cat === category);
+  const designVersion = useStampStore((s) => s.designVersion);
+  const [saved, setSaved] = useState(() => getDesigns());
+  const [closed, setClosed] = useState({});
+  const toggleFolder = (key) => setClosed((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  useEffect(() => {
+    setSaved(getDesigns());
+  }, [designVersion]);
+
+  const handleDelete = (id) => {
+    setSaved(deleteDesign(id));
+    useStampStore.getState().toast("Template deleted", "info");
+  };
 
   return (
     <div className="template-gallery">
-      <div className="template-gallery-meta">
-        <span>{visibleTemplates.length} stamp designs</span>
-        <span>Choose a starting point</span>
-      </div>
-      <div className="template-categories" role="toolbar" aria-label="Filter templates by category">
-        {categories.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`template-category ${category === item ? "is-active" : ""}`}
-            aria-pressed={category === item}
-            onClick={() => setCategory(item)}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-      <div className="template-showcase">
-        {visibleTemplates.map((tpl) => (
-          <TemplateCard
-            key={tpl.id}
-            tpl={tpl}
-            thumb={thumbs[tpl.id]}
-            onClick={() => loadTemplate(tpl)}
-          />
-        ))}
-      </div>
+
+      {saved.length > 0 && (
+        <TemplateFolder label="My templates" open={!closed.saved} onToggle={() => toggleFolder("saved")}>
+          <div className="template-showcase">
+            {saved.map((design) => (
+              <TemplateCard
+                key={design.id}
+                tpl={design}
+                thumb={design.thumb}
+                onClick={() => loadSavedDesign(design)}
+                onDelete={() => handleDelete(design.id)}
+              />
+            ))}
+          </div>
+        </TemplateFolder>
+      )}
+
+      {FOLDERS.map((folder) => (
+        <TemplateFolder
+          key={folder.cat}
+          label={folder.cat}
+          open={!closed[folder.cat]}
+          onToggle={() => toggleFolder(folder.cat)}
+        >
+          <div className="template-showcase">
+            {folder.items.map((tpl) => (
+              <TemplateCard
+                key={tpl.id}
+                tpl={tpl}
+                thumb={thumbs[tpl.id]}
+                onClick={() => loadTemplate(tpl)}
+              />
+            ))}
+          </div>
+        </TemplateFolder>
+      ))}
     </div>
   );
 }

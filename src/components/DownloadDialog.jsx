@@ -27,19 +27,21 @@ export default function DownloadDialog() {
     <>
       <button
         type="button"
-        className="btn btn-accent shrink-0 gap-1.5 px-2"
+        className="btn btn-accent shrink-0 gap-1.5 px-2 sidebar-download-btn"
+        aria-label="Download stamp"
+        title="Download stamp"
         onClick={() => {
           setError("");
           dialog.current.showModal();
         }}
       >
         <Download size={14} aria-hidden />
-        Download
+        <span className="download-label">Download</span>
       </button>
       <dialog
         ref={dialog}
         aria-labelledby="download-title"
-        className="fixed inset-0 m-auto w-[min(24rem,calc(100%-2rem))] rounded border p-4 backdrop:bg-black/60"
+        className="fixed inset-0 m-auto w-[min(24rem,calc(100%-2rem))] border p-4 backdrop:bg-black/60"
         style={{ background: "var(--bg-panel)", color: "var(--text)", borderColor: "var(--border)" }}
       >
         <form className="flex flex-col gap-3" onSubmit={download}>

@@ -78,12 +78,15 @@ export function initCanvas(el, prefs = {}) {
     stopContextMenu: true,
     fireRightClick: true,
     enableRetinaScaling: true,
+    // Touch: one finger on empty space pans the workspace; the touch-action
+    // property stays "manipulation" so the scroll container can scroll.
+    allowTouchScrolling: true,
     selectionColor: prefs.selectionColor || "rgba(245,158,11,0.14)",
     selectionBorderColor: prefs.selectionColor || "#f59e0b",
     selectionLineWidth: prefs.selectionBorderWidth ?? 1,
   });
   canvas.setDimensions({ width: CANVAS_SIZE, height: CANVAS_SIZE });
-  enableMouseRotate(canvas, prefs.selectionColor || "#c4a574");
+  enableMouseRotate(canvas, prefs.selectionColor || "#a78bfa");
   wireShiftSnap(canvas);
 
   const guides = { v: false, h: false };
@@ -168,8 +171,8 @@ export function hexToRgba(hex, alpha = 0.16) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-export function styleSelection(canvas, accent = "#c4a574", lineWidth) {
-  canvas.selectionColor = hexToRgba(accent, 0.16) || "rgba(196,165,116,0.16)";
+export function styleSelection(canvas, accent = "#a78bfa", lineWidth) {
+  canvas.selectionColor = hexToRgba(accent, 0.16) || "rgba(91,156,245,0.16)";
   canvas.selectionBorderColor = accent;
   // Only override the width when one is passed — re-styling the selection
   // (e.g. after an accent change) must not clobber the saved width.
@@ -238,13 +241,15 @@ export function makeArcText(options = {}) {
     g.setCoords();
   });
 
+  // Fabric v6 positions a group by the centre of its bounding box, not by
+  // the circle centre the glyphs were laid out around. Let the group compute
+  // its own bbox centre first, then offset it so the arc sits on (cx, cy).
   const group = new Group(glyphs, {
     originX: "center",
     originY: "center",
-    left: o.cx,
-    top: o.cy,
     objectCaching: true,
   });
+  group.set({ left: o.cx + group.left, top: o.cy + group.top });
   group.id = o.id || nextId();
   group.name = o.name || `Arc: ${String(o.text).slice(0, 14)}`;
   group.stampMeta = {
@@ -261,14 +266,34 @@ export function makeArcText(options = {}) {
   return group;
 }
 
+/** Circle centre of an existing arc group, in canvas coordinates. */
+function arcCircleCenter(group) {
+  const meta = group.stampMeta || {};
+  // Layout at (0,0): the resulting group centre is the bbox offset from the circle centre.
+  const probe = makeArcText({ ...meta, cx: 0, cy: 0 });
+  const ox = probe.left || 0;
+  const oy = probe.top || 0;
+  const a = ((group.angle || 0) * Math.PI) / 180;
+  const sx = (group.flipX ? -1 : 1) * (group.scaleX || 1);
+  const sy = (group.flipY ? -1 : 1) * (group.scaleY || 1);
+  // Circle centre sits at (-ox, -oy) relative to the group centre (before angle/scale).
+  const lx = -ox * sx;
+  const ly = -oy * sy;
+  return {
+    x: (group.left || 0) + lx * Math.cos(a) - ly * Math.sin(a),
+    y: (group.top || 0) + lx * Math.sin(a) + ly * Math.cos(a),
+  };
+}
+
 /** Rebuilds an arc group in place preserving transform + z-index. */
 export function rebuildArc(canvas, group, patch, { select = true } = {}) {
   const meta = { ...(group.stampMeta || {}), ...patch };
   const index = canvas.getObjects().indexOf(group);
+  const center = arcCircleCenter(group);
   const next = makeArcText({
     ...meta,
-    cx: group.left,
-    cy: group.top,
+    cx: center.x,
+    cy: center.y,
     id: group.id,
     name: group.name,
   });
@@ -494,6 +519,26 @@ export function applyTemplate(canvas, template) {
   return canvas;
 }
 
+/** White-paper thumbnail of the current canvas, for saved templates. */
+export function renderCanvasThumb(canvas, size = 150, bg = "#ffffff") {
+  const viewport = canvas.viewportTransform;
+  const background = canvas.backgroundColor;
+  const width = canvas.width;
+  const height = canvas.height;
+  try {
+    canvas.backgroundColor = bg;
+    canvas.setDimensions({ width: size, height: size });
+    canvas.setViewportTransform([size / CANVAS_SIZE, 0, 0, size / CANVAS_SIZE, 0, 0]);
+    const el = canvas.toCanvasElement(1, { width: size, height: size });
+    return el.toDataURL("image/png");
+  } finally {
+    canvas.backgroundColor = background;
+    canvas.setDimensions({ width, height });
+    canvas.setViewportTransform(viewport);
+    canvas.requestRenderAll();
+  }
+}
+
 /** Off-screen preview data URL for the template gallery. */
 export async function renderTemplateThumb(template, size = 150, ink = "#111") {
   const { StaticCanvas } = await import("fabric");
@@ -502,7 +547,7 @@ export async function renderTemplateThumb(template, size = 150, ink = "#111") {
   const sc = new StaticCanvas(undefined, {
     width: size,
     height: size,
-    backgroundColor: undefined,
+    backgroundColor: "#ffffff",
   });
   specs.forEach((s) => sc.add(createSpecObject(s)));
   refreshArcText(sc);

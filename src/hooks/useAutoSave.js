@@ -9,14 +9,17 @@ export default function useAutoSave(delay = 2000) {
 
   useEffect(() => {
     const unsub = useStampStore.subscribe((state, prev) => {
-      if (state.layerVersion === prev.layerVersion && state.selVersion === prev.selVersion)
-        return;
+      const layersChanged =
+        state.layerVersion !== prev.layerVersion || state.selVersion !== prev.selVersion;
+      const nameChanged = state.designName !== prev.designName;
+      if (!layersChanged && !nameChanged) return;
       const canvas = state.canvas;
       if (!canvas) return;
       clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         try {
-          writeAutosave(serialize(canvas));
+          const current = useStampStore.getState();
+          writeAutosave(serialize(current.canvas), current.designName);
         } catch (e) {
           console.warn("autosave failed", e);
         }

@@ -6,7 +6,7 @@ function renderKnob(ctx, left, top, _style, fabricObject) {
   ctx.rotate(util.degreesToRadians(fabricObject.angle || 0));
   ctx.beginPath();
   ctx.arc(0, 0, 8, 0, Math.PI * 2);
-  ctx.fillStyle = fabricObject.cornerColor || "#c4a574";
+  ctx.fillStyle = fabricObject.cornerColor || "#a78bfa";
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#1a1b1c";

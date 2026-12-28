@@ -111,7 +111,7 @@ export default function Tooltip({
           <span
             ref={tooltipRef}
             role="tooltip"
-            className="pointer-events-none fixed z-[120] flex max-w-[240px] items-center gap-1.5 border px-2 py-1 text-[11px] font-medium leading-none shadow-lg"
+            className="pointer-events-none fixed z-[120] flex max-w-[190px] items-center gap-1 border px-1.5 py-0.5 text-[9px] font-medium leading-none shadow-lg"
             style={{
               left: coords.left,
               top: coords.top,
@@ -122,13 +122,13 @@ export default function Tooltip({
           >
             <span className="truncate tracking-tight">{label}</span>
             {resolvedHint && (
-              <span className="text-[10px] font-normal" style={{ color: "var(--text-mute)" }}>
+              <span className="text-[8px] font-normal" style={{ color: "var(--text-mute)" }}>
                 {resolvedHint}
               </span>
             )}
             {resolvedShortcut && (
               <kbd
-                className="inline-flex items-center border px-1 py-px font-mono text-[9px] font-semibold"
+                className="inline-flex items-center border px-1 py-px font-mono text-[8px] font-semibold"
                 style={{
                   borderColor: "var(--border-soft)",
                   background: "var(--bg-sunken)",

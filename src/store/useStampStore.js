@@ -8,7 +8,7 @@ import {
   serialize,
 } from "../utils/canvas";
 import * as storage from "../utils/storage";
-import { applyAccent, applyCorners, applyThemeClass, DEFAULT_ACCENT } from "../utils/theme";
+import { applyAccent, applyCorners, applyThemeClass } from "../utils/theme";
 import { refreshLiveFields } from "../utils/fields";
 import { objectInkHex } from "../utils/color";
 import { tintFabricImage } from "../utils/image";
@@ -43,12 +43,10 @@ export const useStampStore = create((set, get) => ({
 
   /* ---------------- viewport -------------- */
   zoom: 1,
-  showRulers: false,
-  showGrid: false,
   setZoom: (z) => {
     const requested = Number(z);
     if (!Number.isFinite(requested)) return;
-    const zoom = Math.min(4, Math.max(0.5, requested));
+    const zoom = Math.min(4, Math.max(0.25, requested));
     const c = get().canvas;
     if (c) {
       c.setDimensions({ width: CANVAS_SIZE * zoom, height: CANVAS_SIZE * zoom });
@@ -58,8 +56,6 @@ export const useStampStore = create((set, get) => ({
     set({ zoom });
   },
   zoomBy: (delta) => get().setZoom(get().zoom + delta),
-  toggleRulers: () => set((s) => ({ showRulers: !s.showRulers })),
-  toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
   showGuides: storage.getPrefs().showGuides ?? false,
   toggleGuides: () => {
     const showGuides = !get().showGuides;
@@ -68,16 +64,13 @@ export const useStampStore = create((set, get) => ({
   },
 
   /* ---------------- canvas appearance ----------------- */
-  selectionColor: storage.getPrefs().selectionColor ?? "#f59e0b",
+  selectionColor: storage.getPrefs().selectionColor ?? "#a78bfa",
   selectionBorderWidth: storage.getPrefs().selectionBorderWidth ?? 1,
-
-  gridSize: storage.getPrefs().gridSize ?? 20,
-  gridOpacity: storage.getPrefs().gridOpacity ?? 0.35,
 
   tooltipPos: storage.getPrefs().tooltipPos ?? "top-right",
 
   /* ---------------- personalisation / accessibility ---------------- */
-  accentColor: storage.getPrefs().accentColor ?? DEFAULT_ACCENT,
+  accentColor: storage.getPrefs().accentColor ?? "",
   a11y: {
     reduceMotion: !!storage.getPrefs().a11yReduceMotion,
     highContrast: !!storage.getPrefs().a11yHighContrast,
@@ -102,7 +95,7 @@ export const useStampStore = create((set, get) => ({
   uiRadius: storage.getPrefs().uiRadius ?? "soft",
   applyPersonalisation: () => {
     const st = get();
-    applyAccent(st.accentColor || DEFAULT_ACCENT);
+    applyAccent(st.accentColor || "");
     applyCorners(st.uiRadius || "soft");
     get().setA11y({ ...st.a11y });
   },
@@ -113,7 +106,7 @@ export const useStampStore = create((set, get) => ({
     applyThemeClass(theme);
     storage.setTheme(theme);
     set({ theme });
-    applyAccent(get().accentColor || DEFAULT_ACCENT);
+    applyAccent(get().accentColor || "");
   },
   toggleTheme: () => {
     const next = applyThemeClass(get().theme) === "dark" ? "light" : "dark";
@@ -181,11 +174,42 @@ export const useStampStore = create((set, get) => ({
     set({ canvasColor: color });
   },
 
+  /* ---------------- dock layout ---------------- */
+  docks: {
+    templates: storage.getPrefs().docks?.templates ?? "left",
+    adjustments: storage.getPrefs().docks?.adjustments ?? "right",
+    tools: storage.getPrefs().docks?.tools ?? "top",
+    zoom: storage.getPrefs().docks?.zoom ?? "bottom",
+    quick: storage.getPrefs().docks?.quick ?? storage.getPrefs().quickDock ?? "float",
+  },
+  dockPos: (() => {
+    const prefs = storage.getPrefs();
+    if (prefs.dockPos) return prefs.dockPos;
+    return prefs.quickPos ? { quick: prefs.quickPos } : {};
+  })(),
+  setDock: (id, target) => {
+    const st = get();
+    const docks = { ...st.docks, [id]: target };
+    let dockPos = st.dockPos;
+    if (target === "float" && !dockPos[id] && typeof window !== "undefined") {
+      dockPos = { ...dockPos, [id]: { x: Math.max(16, window.innerWidth - 540), y: 96 } };
+    }
+    storage.setPrefs({ docks, dockPos });
+    set({ docks, dockPos });
+  },
+  setDockPos: (id, pos) => {
+    const dockPos = { ...get().dockPos, [id]: pos };
+    storage.setPrefs({ dockPos });
+    set({ dockPos });
+  },
+
   /* ---------------- panels ---------------- */
   leftOpen: true,
   toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
   pulseTemplates: false,
   setPulseTemplates: (v) => set({ pulseTemplates: v }),
+  designVersion: 0,
+  touchDesigns: () => set((s) => ({ designVersion: s.designVersion + 1 })),
 
 
   /* ---------------- toasts ---------------- */
@@ -228,8 +252,11 @@ export const useStampStore = create((set, get) => ({
     const state = history.undo();
     if (!c || !state) return;
     history.lock();
-    await deserialize(c, state);
-    history.unlock();
+    try {
+      await deserialize(c, state);
+    } finally {
+      history.unlock();
+    }
     set({
       canUndo: history.canUndo(),
       canRedo: history.canRedo(),
@@ -286,7 +313,7 @@ export const useStampStore = create((set, get) => ({
     }
     get().resetHistory();
     get().touchLayers();
-    set({ selected: null });
+    set({ selected: null, ...(buf.name ? { designName: buf.name } : {}) });
     get().toast("Previous session restored", "success");
     return true;
   },

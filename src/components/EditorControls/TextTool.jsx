@@ -16,6 +16,7 @@ import {
   StretchHorizontal,
   Type,
   Underline,
+  X,
 } from "lucide-react";
 import useStampStore from "../../store/useStampStore";
 import { CANVAS_SIZE, createSpecObject, rebuildArc, toggleTextCurve } from "../../utils/canvas";
@@ -87,7 +88,10 @@ const LIVE_FIELDS = [
   { id: "serial", icon: Hash },
 ];
 
-const ink = () => useStampStore.getState().inkColor;
+const ink = () => useStampStore.getState().inkColor || "#003399";
+
+// Remember the last font, size and weight so new text starts the same way.
+let lastStyle = null;
 
 export default function TextTool() {
   const canvas = useStampStore((s) => s.canvas);
@@ -106,12 +110,13 @@ export default function TextTool() {
 
   // Draft-only state (used when no text layer is selected).
   const [draft, setDraft] = useState("");
-  const [draftFont, setDraftFont] = useState("Cairo");
-  const [draftWeight, setDraftWeight] = useState("700");
-  const [draftSize, setDraftSize] = useState(44);
+  const [draftFont, setDraftFont] = useState(() => lastStyle?.font || "Cairo");
+  const [draftWeight, setDraftWeight] = useState(() => lastStyle?.weight || "700");
+  const [draftSize, setDraftSize] = useState(() => lastStyle?.size || 44);
   const [fontOpen, setFontOpen] = useState(false);
 
   const inputRef = useRef(null);
+  const prevEditing = useRef(editing);
   const fontControlRef = useRef(null);
   const fonts = useMemo(
     () => [...getCustomFonts(), ...FONT_SETS.flatMap((g) => g.fonts)],
@@ -119,6 +124,27 @@ export default function TextTool() {
   );
 
   useEffect(() => setFontOpen(false), [editing]);
+
+  // Remember last style: editing a text layer stores its style;
+  // leaving a text layer copies that style back to the new-text draft.
+  useEffect(() => {
+    const was = prevEditing.current;
+    prevEditing.current = editing;
+    if (editing) {
+      const f = plainFamily(val("fontFamily", "Oswald"));
+      lastStyle = {
+        font: f,
+        weight: String(val("fontWeight", "400")),
+        size: Math.round(val("fontSize", 36)),
+      };
+    } else if (was && lastStyle) {
+      setDraftFont(lastStyle.font);
+      setDraftWeight(lastStyle.weight);
+      setDraftSize(lastStyle.size);
+    } else {
+      lastStyle = { font: draftFont, weight: draftWeight, size: draftSize };
+    }
+  });
   useEffect(() => {
     if (!fontOpen) return;
     const onDown = (e) => {
@@ -192,28 +218,60 @@ export default function TextTool() {
     else setDraft(next);
   };
 
-  const addToCanvas = async () => {
-    const value = (draft || "TEXT").trim();
-    if (!value) return;
-    const fam = draftFont || fontForScript(value);
+  /* ---------- new-text helpers ---------- */
+  const addTextLayer = async (spec, msg, clear = false) => {
+    const fam = spec.fontFamily || draftFont || fontForScript(spec.text || "");
     await loadFont(fam);
     addObject(
       createSpecObject({
-        type: "text",
-        text: value,
-        fontSize: draftSize,
-        fontFamily: fam,
-        fontWeight: draftWeight,
-        charSpacing: isRTL(value) ? 0 : 60,
         fill: ink(),
         cx: CANVAS_SIZE / 2,
         cy: CANVAS_SIZE / 2,
-        w: Math.max(220, Math.min(520, (value.length || 6) * 34)),
+        fontFamily: fam,
+        fontWeight: draftWeight,
+        fontSize: draftSize,
+        ...spec,
       })
     );
-    setDraft("");
-    useStampStore.getState().toast("Text added to canvas", "success");
+    if (clear) setDraft("");
+    useStampStore.getState().toast(msg || "Text added to canvas", "success");
   };
+
+  const addStraight = (value, msg) => {
+    const v = String(value || "").trim() || "TEXT";
+    const fitSize = Math.round(520 / Math.max(4, v.length) / 10) * 10;
+    const size = v.length > 10 ? Math.max(28, Math.min(draftSize, fitSize)) : draftSize;
+    return addTextLayer(
+      {
+        type: "text",
+        text: v,
+        fontSize: size,
+        charSpacing: isRTL(v) ? 0 : 60,
+        w: Math.max(220, Math.min(520, v.length * 34)),
+      },
+      msg || "Text added to canvas",
+      true
+    );
+  };
+
+  const addRing = (value) => {
+    const v = String(value || "").trim() || "YOUR TEXT";
+    return addTextLayer(
+      {
+        type: "arc",
+        text: v,
+        radius: 196,
+        position: "top",
+        fontSize: Math.min(draftSize, 40),
+        letterSpacing: isRTL(v) ? 1 : 3,
+        name: `Arc: ${v.slice(0, 12)}`,
+      },
+      "Ring text added to canvas",
+      true
+    );
+  };
+
+  const addToCanvas = () => addStraight(draft);
 
   const setShape = (v) => {
     if (v === "straight") {
@@ -260,17 +318,48 @@ export default function TextTool() {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* The one and only text box */}
-      <div className="tool-add">
+      {/* The one and only text composer */}
+      <div className={`text-composer ${editing ? "is-editing" : ""}`}>
+        <div className="text-composer-head">
+          <span className="text-composer-label">
+            <Type size={10} aria-hidden />
+            {editing ? "Edit selected text" : "New text"}
+          </span>
+          <div className="text-composer-tools">
+            {!!text && (
+              <button
+                type="button"
+                className="text-composer-clear"
+                aria-label="Clear text"
+                title="Clear text"
+                onClick={() => (editing ? update({ text: "" }) : setDraft(""))}
+              >
+                <X size={12} aria-hidden />
+              </button>
+            )}
+            {!editing && (
+              <Tooltip label="Add text to canvas" hint="Enter" side="top">
+                <button
+                  type="button"
+                  className="btn btn-accent text-composer-add"
+                  aria-label="Add text to canvas"
+                  onClick={addToCanvas}
+                >
+                  <Plus size={14} />
+                </button>
+              </Tooltip>
+            )}
+          </div>
+        </div>
         <textarea
           ref={inputRef}
-          className="field resize-none"
+          className="resize-none"
           rows={2}
           aria-label={editing ? "Selected text content" : "New text content"}
           dir={rDir}
-          style={{ fontFamily: fabricFamily(family), fontWeight: weight, fontSize: 12, lineHeight: 1.4 }}
+          style={{ fontFamily: fabricFamily(family), fontWeight: weight, lineHeight: 1.4 }}
           value={text}
-          placeholder="Type a name…"
+          placeholder="Type your stamp text…"
           onChange={(e) =>
             editing ? update({ text: e.target.value }, { silent: true }) : setDraft(e.target.value)
           }
@@ -282,19 +371,27 @@ export default function TextTool() {
             }
           }}
         />
-        {!editing && (
-          <Tooltip label="Add text to canvas" hint="Enter" side="top">
+        <span className="text-composer-foot">
+          {editing ? "Changes apply to the selected layer." : "Press Enter to add it in the centre."}
+        </span>
+      </div>
+
+      {!editing && (
+        <>
+          <div className="start-row" role="group" aria-label="Start with text">
             <button
               type="button"
-              className="btn btn-accent"
-              aria-label="Add text to canvas"
-              onClick={addToCanvas}
+              className="btn start-btn"
+              onClick={() => addStraight(draft || "YOUR NAME")}
             >
-              <Plus size={16} />
+              <Type size={13} aria-hidden /> Add name
             </button>
-          </Tooltip>
-        )}
-      </div>
+            <button type="button" className="btn start-btn" onClick={() => addRing(draft)}>
+              <Spline size={13} aria-hidden /> Ring text
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Font trigger + popover (list of fonts) + size / thickness */}
       <div className="font-control" ref={fontControlRef}>
